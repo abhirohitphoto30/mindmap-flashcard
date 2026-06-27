@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Flashcards & Mind Maps Generator</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- jsPDF CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #09090b;
+            --card-bg: rgba(24, 24, 27, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --accent-primary: #6366f1;
+            --accent-primary-glow: rgba(99, 102, 241, 0.35);
+            --accent-secondary: #10b981;
+            --accent-secondary-glow: rgba(16, 185, 129, 0.35);
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.1) 0%, transparent 40%);
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow-x: hidden;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 3rem;
+            box-shadow: 
+                0 20px 40px -15px rgba(0, 0, 0, 0.5),
+                0 0 50px 0 rgba(99, 102, 241, 0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header h1 {
+            font-family: var(--font-display);
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 0%, #a1a1aa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 3.5rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(255, 255, 255, 0.02);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(99, 102, 241, 0.04);
+            box-shadow: 0 0 25px 0 var(--accent-primary-glow);
+        }
+
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 1.5rem auto;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-primary);
+            font-size: 1.8rem;
+            transition: transform 0.3s ease;
+        }
+
+        .upload-zone:hover .upload-icon {
+            transform: translateY(-5px);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .upload-zone p.primary {
+            font-family: var(--font-display);
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-zone p.secondary {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Progress Area */
+        .progress-container {
+            display: none;
+            margin-top: 2rem;
+        }
+
+        .progress-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+        }
+
+        .status-text {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .percentage {
+            color: var(--accent-primary);
+            font-weight: 700;
+            font-family: var(--font-display);
+        }
+
+        .progress-bar-bg {
+            background: rgba(255, 255, 255, 0.05);
+            height: 8px;
+            border-radius: 999px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary) 0%, #818cf8 100%);
+            width: 0%;
+            border-radius: 999px;
+            transition: width 0.1s ease;
+            box-shadow: 0 0 10px 0 var(--accent-primary-glow);
+        }
+
+        /* Results Area */
+        .results-container {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-top: 2rem;
+            animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .download-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .download-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .card-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .card-icon.flashcards {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--accent-primary);
+        }
+
+        .card-icon.mindmaps {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--accent-secondary);
+        }
+
+        .download-card h3 {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .download-card p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-download {
+            width: 100%;
+            padding: 0.85rem;
+            border-radius: 10px;
+            border: none;
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-download.flashcards {
+            background: var(--accent-primary);
+            color: white;
+        }
+
+        .btn-download.flashcards:hover {
+            background: #4f46e5;
+            box-shadow: 0 0 15px 0 var(--accent-primary-glow);
+        }
+
+        .btn-download.mindmaps {
+            background: var(--accent-secondary);
+            color: white;
+        }
+
+        .btn-download.mindmaps:hover {
+            background: #059669;
+            box-shadow: 0 0 15px 0 var(--accent-secondary-glow);
+        }
+
+        .reset-container {
+            display: none;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+
+        .btn-reset {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: var(--text-secondary);
+            padding: 0.6rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-reset:hover {
+            color: var(--text-primary);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        footer {
+            margin-top: 3rem;
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 0.8rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>Offline Quiz PDF Suite</h1>
+            <p>Generate styled Flashcards & Mind Maps entirely in your browser.</p>
+        </div>
+
+        <!-- Upload Form -->
+        <div class="upload-zone" id="drop-zone">
+            <div class="upload-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            </div>
+            <p class="primary">Drag and drop your quiz .txt file here</p>
+            <p class="secondary">or click to browse your local files</p>
+            <input type="file" id="file-input" accept=".txt">
+        </div>
+
+        <!-- Progress Area -->
+        <div class="progress-container" id="progress-container">
+            <div class="progress-status">
+                <span class="status-text" id="status-text">Parsing file...</span>
+                <span class="percentage" id="percentage">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+        </div>
+
+        <!-- Download Cards Area -->
+        <div class="results-container" id="results-container">
+            <div class="download-card">
+                <div class="card-icon flashcards">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="9" y1="15" x2="15" y2="15"></line><line x1="9" y1="11" x2="15" y2="11"></line><line x1="9" y1="19" x2="15" y2="19"></line></svg>
+                </div>
+                <h3>Printable Flashcards</h3>
+                <p id="flashcards-info">Ready to download. A4 Portrait with double-sided folding layout.</p>
+                <button class="btn-download flashcards" id="dl-flashcards">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Download Flashcards
+                </button>
+            </div>
+
+            <div class="download-card">
+                <div class="card-icon mindmaps">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                </div>
+                <h3>Visual Mind Maps</h3>
+                <p id="mindmaps-info">Ready to download. A4 Landscape study deck, 1 map per question.</p>
+                <button class="btn-download mindmaps" id="dl-mindmaps">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Download Mind Maps
+                </button>
+            </div>
+        </div>
+
+        <div class="reset-container" id="reset-container">
+            <button class="btn-reset" id="btn-reset">Process Another File</button>
+        </div>
+    </div>
+
+    <footer>
+        No AI used in layout generation. 100% offline client-side computation. Powered by jsPDF.
+    </footer>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const progressContainer = document.getElementById('progress-container');
+        const statusText = document.getElementById('status-text');
+        const percentageText = document.getElementById('percentage');
+        const progressBar = document.getElementById('progress-bar');
+        const resultsContainer = document.getElementById('results-container');
+        const resetContainer = document.getElementById('reset-container');
+        const btnReset = document.getElementById('btn-reset');
+        
+        let flashcardsDoc = null;
+        let mindmapsDoc = null;
+
+        // Color helpers (RGB conversion)
+        function setFillColorHex(doc, hex) {
+            const r = parseInt(hex.substring(1, 3), 16);
+            const g = parseInt(hex.substring(3, 5), 16);
+            const b = parseInt(hex.substring(5, 7), 16);
+            doc.setFillColor(r, g, b);
+        }
+
+        function setDrawColorHex(doc, hex) {
+            const r = parseInt(hex.substring(1, 3), 16);
+            const g = parseInt(hex.substring(3, 5), 16);
+            const b = parseInt(hex.substring(5, 7), 16);
+            doc.setDrawColor(r, g, b);
+        }
+
+        function setTextColorHex(doc, hex) {
+            const r = parseInt(hex.substring(1, 3), 16);
+            const g = parseInt(hex.substring(3, 5), 16);
+            const b = parseInt(hex.substring(5, 7), 16);
+            doc.setTextColor(r, g, b);
+        }
+
+        // Drag & Drop event listeners
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].name.endsWith('.txt')) {
+                handleFile(files[0]);
+            } else {
+                alert('Please upload a valid .txt file.');
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            dropZone.style.display = 'block';
+            resultsContainer.style.display = 'none';
+            resetContainer.style.display = 'none';
+            progressContainer.style.display = 'none';
+            progressBar.style.width = '0%';
+            fileInput.value = '';
+            flashcardsDoc = null;
+            mindmapsDoc = null;
+        });
+
+        function updateProgress(text, percent) {
+            statusText.innerText = text;
+            percentageText.innerText = Math.round(percent) + '%';
+            progressBar.style.width = percent + '%';
+        }
+
+        function handleFile(file) {
+            dropZone.style.display = 'none';
+            progressContainer.style.display = 'block';
+            updateProgress('Reading file...', 5);
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                processData(content);
+            };
+            reader.onerror = function() {
+                alert('Error reading the file.');
+                dropZone.style.display = 'block';
+                progressContainer.style.display = 'none';
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // ---------------------------------------------------------
+        // PARSING LOGIC (Ported from Python)
+        // ---------------------------------------------------------
+
+        function cleanText(text) {
+            if (!text) return '';
+            // Remove PDF extraction footers/headers
+            text = text.replace(/e\s+s\s+t\s+–\s+05\s+–.*?d\s+i\s+a\s+n\s+H\s+i\s+s\s+t\s+o\s+r\s+y\s+&/gi, '');
+            text = text.replace(/GS\s+Test\s+–\s+05\s+–\s+Ancient\s+and\s+Medieval\s+Indian\s+History\s+&\s+Art\s+and\s+Culture\s+\(V4415\)/gi, '');
+            text = text.replace(/G\s+S\s+T\s+e\s+s\s+t\s+–\s+05\s+–\s+Ancient\s+and\s+Medieval\s+Indian\s+History\s+&\s+Art\s+and\s+Culture\s+\(V4415\)/gi, '');
+            text = text.replace(/G\s+S\s+T\s+A\s+r\s+t\s+a\s+n\s+d\s+C\s+u\s+l\s+t\s+u\s+r\s+e\s+.*?d\s+i\s+a\s+n\s+H\s+i\s+s\s+t\s+o\s+r\s+y\s+&/gi, '');
+            
+            // Clean specific quotes and en-dashes
+            const replacements = {
+                '\u2018': "'",
+                '\u2019': "'",
+                '\u201c': '"',
+                '\u201d': '"',
+                '\u2013': '-',
+                '\u2014': '-',
+                '\u2022': '*',
+                '\xa0': ' ',
+                '\ufffd': ' '
+            };
+            for (let char in replacements) {
+                text = text.replaceAll(char, replacements[char]);
+            }
+            
+            // Multi-spaces
+            text = text.replace(/\s+/g, ' ');
+            return text.trim();
+        }
+
+        function extractTopic(qText) {
+            const qClean = qText.replace(/^Q\d+\.\s*/, '').trim();
+            const patterns = [
+                /With reference to (?:the\s+)?([^,:\n]+)/i,
+                /Consider the following statements with reference to (?:the\s+)?([^,:\n]+)/i,
+                /Consider the following statements regarding (?:the\s+)?([^,:\n]+)/i,
+                /In the context of (?:the\s+)?([^,:\n]+)/i,
+                /According to (?:the\s+)?([^,:\n]+)/i,
+                /Which of the following statements is\/are correct with reference to (?:the\s+)?([^,:\n]+)/i
+            ];
+            
+            for (let r of patterns) {
+                const match = qClean.match(r);
+                if (match) {
+                    let topic = match[1].trim();
+                    topic = topic.replace(/\s+consider\s+.*$/i, '');
+                    topic = topic.replace(/\s+is\/are\s+.*$/i, '');
+                    const words = topic.split(/\s+/);
+                    if (words.length > 6) {
+                        return words.slice(0, 5).join(' ').replace(/[?,.:;\s-]+$/, '');
+                    }
+                    return topic.replace(/[?,.:;\s-]+$/, '');
+                }
+            }
+            
+            // Fallback
+            const firstLine = qClean.split('\n')[0].trim();
+            const cleanLine = firstLine.replace(/^(Which of the following|Consider the following|According to)\s+/i, '');
+            const words = cleanLine.split(/\s+/);
+            if (words.length > 5) {
+                return words.slice(0, 5).join(' ').replace(/[?,.:;\s-]+$/, '');
+            }
+            return cleanLine.replace(/[?,.:;\s-]+$/, '');
+        }
+
+        function parseExplanationBranches(explanation) {
+            let kbPart = "";
+            let mainExp = explanation;
+            
+            if (explanation.includes("Knowledge Box")) {
+                const parts = explanation.split("Knowledge Box");
+                mainExp = parts[0];
+                kbPart = parts.slice(1).join("Knowledge Box").trim();
+            }
+            
+            const branches = [];
+            // Simple sentence splitter that respects abbreviation like A.D. or B.C.
+            const sentences = mainExp.split(/(?<=[.!?])\s+/);
+            
+            const statementNodes = {};
+            const otherSentences = [];
+            
+            for (let sent of sentences) {
+                sent = sent.trim();
+                if (!sent) continue;
+                
+                const match = sent.match(/\b(statement|pair|point)\s+(\d+)\b/i);
+                if (match) {
+                    const key = match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase() + " " + match[2];
+                    if (!statementNodes[key]) {
+                        statementNodes[key] = [];
+                    }
+                    statementNodes[key].push(sent);
+                } else {
+                    otherSentences.push(sent);
+                }
+            }
+            
+            // Add statement branches
+            const sortedKeys = Object.keys(statementNodes).sort();
+            for (let key of sortedKeys) {
+                branches.push({
+                    title: key,
+                    text: cleanText(statementNodes[key].join(" "))
+                });
+            }
+            
+            // Other sentences
+            if (otherSentences.length > 0) {
+                const cleanOthers = cleanText(otherSentences.join(" "));
+                const subSents = cleanOthers.split(/(?<=[.!?])\s+/);
+                if (subSents.length > 3) {
+                    const half = Math.ceil(subSents.length / 2);
+                    branches.push({
+                        title: "Core Concept",
+                        text: subSents.slice(0, half).join(" ")
+                    });
+                    branches.push({
+                        title: "Concept Detail",
+                        text: subSents.slice(half).join(" ")
+                    });
+                } else {
+                    branches.push({
+                        title: "Core Concept",
+                        text: cleanOthers
+                    });
+                }
+            }
+            
+            // Add Knowledge Box
+            if (kbPart) {
+                branches.push({
+                    title: "Knowledge Box",
+                    text: cleanText(kbPart)
+                });
+            }
+            
+            // Constrain
+            if (branches.length > 5) {
+                const extraText = branches.slice(4).map(b => b.text).join(" ");
+                branches.splice(4);
+                branches.push({
+                    title: "Additional Info",
+                    text: extraText
+                });
+            } else if (branches.length === 0) {
+                branches.push({
+                    title: "Overview",
+                    text: cleanText(explanation)
+                });
+            }
+            
+            return branches;
+        }
+
+        function parseQuizFile(content) {
+            // Split questions by lookahead for Q1., Q2., etc.
+            const questionsRaw = content.split(/\n+(?=Q\d+\.)/);
+            const parsed = [];
+            
+            for (let qText of questionsRaw) {
+                qText = qText.trim();
+                if (!qText) continue;
+                
+                const qMatch = qText.match(/^(Q\d+)\.\s*([\s\S]*)/);
+                if (!qMatch) continue;
+                
+                const qNum = qMatch[1];
+                const rest = qMatch[2];
+                
+                const parts = rest.split(/\n+Ex:\s*/);
+                const qBodyAndOpts = parts[0];
+                const explanation = parts.length > 1 ? parts[1].trim() : "No explanation available.";
+                
+                const optParts = qBodyAndOpts.split(/\n+😂\n*/);
+                const questionBody = cleanText(optParts[0]);
+                const optionsText = optParts.length > 1 ? optParts[1].trim() : "";
+                
+                const options = [];
+                let correctOption = null;
+                
+                if (optionsText) {
+                    const optLines = optionsText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                    for (let line of optLines) {
+                        const isCorrect = line.includes("✅");
+                        let cleanOpt = line.replace("✅", "").trim();
+                        
+                        // Correct typos
+                        if (cleanOpt.startsWith("oth ")) {
+                            cleanOpt = "Both " + cleanOpt.substring(4);
+                        } else if (cleanOpt.startsWith("ll ")) {
+                            cleanOpt = "All " + cleanOpt.substring(3);
+                        }
+                        
+                        cleanOpt = cleanText(cleanOpt);
+                        options.push(cleanOpt);
+                        if (isCorrect) {
+                            correctOption = cleanOpt;
+                        }
+                    }
+                }
+                
+                const topic = extractTopic(questionBody);
+                const cleanedExp = cleanText(explanation);
+                const branches = parseExplanationBranches(cleanedExp);
+                
+                parsed.push({
+                    number: qNum,
+                    topic: topic,
+                    question: questionBody,
+                    options: options,
+                    correct_answer: correctOption,
+                    explanation: cleanedExp,
+                    branches: branches
+                });
+            }
+            return parsed;
+        }
+
+        // ---------------------------------------------------------
+        // PDF BUILDING LOGIC
+        // ---------------------------------------------------------
+
+        async function processData(content) {
+            setTimeout(() => {
+                updateProgress('Parsing quiz elements...', 15);
+                try {
+                    const questions = parseQuizFile(content);
+                    if (questions.length === 0) {
+                        alert('Could not find any structured questions in the uploaded file. Please verify the format.');
+                        btnReset.click();
+                        return;
+                    }
+                    
+                    updateProgress(`Successfully parsed ${questions.length} questions. Building Flashcards PDF...`, 30);
+                    
+                    // Generate Flashcards
+                    setTimeout(() => {
+                        try {
+                            generateFlashcards(questions);
+                            updateProgress('Flashcards PDF generated. Building Mind Maps PDF (this may take a few seconds)...', 60);
+                            
+                            // Generate Mind Maps
+                            setTimeout(() => {
+                                try {
+                                    generateMindMaps(questions);
+                                    updateProgress('Mind Maps PDF generated. Finalizing layout...', 90);
+                                    
+                                    setTimeout(() => {
+                                        // Complete!
+                                        progressContainer.style.display = 'none';
+                                        resultsContainer.style.display = 'grid';
+                                        resetContainer.style.display = 'flex';
+                                        
+                                        // Setup download buttons
+                                        document.getElementById('dl-flashcards').onclick = function() {
+                                            flashcardsDoc.save('quiz_flashcards.pdf');
+                                        };
+                                        document.getElementById('dl-mindmaps').onclick = function() {
+                                            mindmapsDoc.save('quiz_mind_maps.pdf');
+                                        };
+                                    }, 500);
+                                } catch (err) {
+                                    console.error(err);
+                                    alert('Error generating Mind Maps: ' + err.message);
+                                    btnReset.click();
+                                }
+                            }, 300);
+                        } catch (err) {
+                            console.error(err);
+                            alert('Error generating Flashcards: ' + err.message);
+                            btnReset.click();
+                        }
+                    }, 300);
+                } catch (err) {
+                    console.error(err);
+                    alert('Error parsing file: ' + err.message);
+                    btnReset.click();
+                }
+            }, 300);
+        }
+
+        // --- Flashcards PDF Generation (Portrait A4) ---
+        function generateFlashcards(questions) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+            
+            const pageWidth = 595.27;
+            const pageHeight = 841.89;
+            const leftMargin = 36;
+            const rightMargin = 36;
+            const innerWidth = pageWidth - leftMargin - rightMargin; // 523
+            
+            const cardWidth = 245;
+            const cardPadding = 12;
+            const textWidth = cardWidth - (2 * cardPadding); // 221
+            
+            let y = 54; // Vertical cursor
+            let pageNum = 1;
+            
+            // Helper to draw headers & footers on page
+            function drawPageDecoration(pageIndex, totalPagesEstimate) {
+                doc.setPage(pageIndex);
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(9);
+                setTextColorHex(doc, "#64748B");
+                
+                // Header
+                doc.text("Ancient and Medieval Indian History - Quiz Flashcards", 36, 36);
+                setDrawColorHex(doc, "#E2E8F0");
+                doc.setLineWidth(0.5);
+                doc.line(36, 42, 559, 42);
+                
+                // Footer
+                doc.line(36, 800, 559, 800);
+                doc.text("Fold along the vertical dashed line. Cut along the solid outer border.", 36, 815);
+                doc.text(`Page ${pageIndex}`, 559, 815, { align: 'right' });
+            }
+
+            for (let i = 0; i < questions.length; i++) {
+                const q = questions[i];
+                
+                // Pre-calculate heights
+                // Left Front Height
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(11);
+                const qHeaderLines = doc.splitTextToSize(`${q.number}: ${q.topic}`, textWidth);
+                const qHeaderHeight = qHeaderLines.length * 13;
+                
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(9.5);
+                const qBodyLines = doc.splitTextToSize(q.question, textWidth);
+                const qBodyHeight = qBodyLines.length * 12.5;
+                
+                let optsHeight = 0;
+                const optLinesList = [];
+                if (q.options) {
+                    const letters = ['A', 'B', 'C', 'D', 'E'];
+                    q.options.forEach((opt, oIdx) => {
+                        const l = letters[oIdx] || String(oIdx + 1);
+                        doc.setFont("Helvetica", "normal");
+                        doc.setFontSize(8.5);
+                        const lines = doc.splitTextToSize(`${l}. ${opt}`, textWidth - 8);
+                        optLinesList.push(lines);
+                        optsHeight += lines.length * 11 + 4;
+                    });
+                }
+                const leftHeight = qHeaderHeight + 6 + qBodyHeight + 10 + optsHeight + (2 * cardPadding);
+                
+                // Right Back Height
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(10.5);
+                const ansLines = doc.splitTextToSize(`Correct Answer: ${q.correct_answer}`, textWidth);
+                const ansHeight = ansLines.length * 12.5;
+                
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(8.5);
+                const expLines = doc.splitTextToSize(`Explanation: ${q.explanation}`, textWidth);
+                const expHeight = expLines.length * 11;
+                
+                const rightHeight = ansHeight + 6 + expHeight + (2 * cardPadding);
+                
+                // Total card height is the maximum of left and right
+                const cardHeight = Math.max(leftHeight, rightHeight) + 10;
+                
+                // Check if card fits on page
+                // Available height per page is 800 - 54 = 746.
+                if (y + cardHeight > 780) {
+                    doc.addPage();
+                    y = 54;
+                    pageNum++;
+                }
+                
+                // Draw card backgrounds
+                // Left background: #F8FAFC
+                setFillColorHex(doc, "#F8FAFC");
+                doc.rect(leftMargin, y, cardWidth, cardHeight, 'F');
+                
+                // Right background: #FFFFFF
+                setFillColorHex(doc, "#FFFFFF");
+                doc.rect(leftMargin + cardWidth + 10, y, cardWidth, cardHeight, 'F');
+                
+                // Draw card borders
+                // Outer box
+                setDrawColorHex(doc, "#CBD5E1");
+                doc.setLineWidth(1);
+                doc.rect(leftMargin, y, innerWidth, cardHeight, 'S');
+                
+                // Vertical fold line (dashed)
+                setDrawColorHex(doc, "#94A3B8");
+                if (typeof doc.setLineDashPattern === 'function') {
+                    doc.setLineDashPattern([3, 3], 0);
+                } else if (typeof doc.setLineDash === 'function') {
+                    doc.setLineDash([3, 3], 0);
+                }
+                doc.line(leftMargin + cardWidth, y, leftMargin + cardWidth, y + cardHeight);
+                doc.line(leftMargin + cardWidth + 10, y, leftMargin + cardWidth + 10, y + cardHeight);
+                if (typeof doc.setLineDashPattern === 'function') {
+                    doc.setLineDashPattern([], 0);
+                } else if (typeof doc.setLineDash === 'function') {
+                    doc.setLineDash([]);
+                } // Restore solid
+                
+                // --- Draw Left Content (Front) ---
+                let leftY = y + cardPadding;
+                
+                // Question Header
+                setTextColorHex(doc, "#1E3A8A");
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(11);
+                qHeaderLines.forEach(line => {
+                    doc.text(line, leftMargin + cardPadding, leftY + 9);
+                    leftY += 13;
+                });
+                leftY += 4;
+                
+                // Question Body
+                setTextColorHex(doc, "#1E293B");
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(9.5);
+                qBodyLines.forEach(line => {
+                    doc.text(line, leftMargin + cardPadding, leftY + 8);
+                    leftY += 12.5;
+                });
+                leftY += 8;
+                
+                // Options
+                if (q.options) {
+                    const letters = ['A', 'B', 'C', 'D', 'E'];
+                    q.options.forEach((opt, oIdx) => {
+                        const l = letters[oIdx] || String(oIdx + 1);
+                        setTextColorHex(doc, "#334155");
+                        doc.setFont("Helvetica", "bold");
+                        doc.setFontSize(8.5);
+                        doc.text(`${l}.`, leftMargin + cardPadding, leftY + 7);
+                        
+                        doc.setFont("Helvetica", "normal");
+                        const lines = optLinesList[oIdx];
+                        lines.forEach(line => {
+                            doc.text(line, leftMargin + cardPadding + 12, leftY + 7);
+                            leftY += 11;
+                        });
+                        leftY += 4;
+                    });
+                }
+                
+                // --- Draw Right Content (Back) ---
+                let rightY = y + cardPadding;
+                const rightColX = leftMargin + cardWidth + 10 + cardPadding;
+                
+                // Answer
+                setTextColorHex(doc, "#15803D");
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(10.5);
+                ansLines.forEach(line => {
+                    doc.text(line, rightColX, rightY + 9);
+                    rightY += 12.5;
+                });
+                rightY += 6;
+                
+                // Explanation
+                setTextColorHex(doc, "#475569");
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(8.5);
+                expLines.forEach(line => {
+                    doc.text(line, rightColX, rightY + 7);
+                    rightY += 11;
+                });
+                
+                y += cardHeight + 20; // Move down and add spacer between cards
+            }
+            
+            // Add page decoration for all pages
+            const totalPages = doc.getNumberOfPages();
+            for (let p = 1; p <= totalPages; p++) {
+                drawPageDecoration(p, totalPages);
+            }
+            
+            flashcardsDoc = doc;
+        }
+
+        // --- Mind Maps PDF Generation (Landscape A4) ---
+        function generateMindMaps(questions) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+            
+            const pageWidth = 841.89;
+            const pageHeight = 595.27;
+            
+            const dx = 46; // margin offsets
+            const dy = 67;
+            const canvasW = 750;
+            const canvasH = 460;
+            
+            function drawPageDecoration(pageIndex, totalPages) {
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(9);
+                setTextColorHex(doc, "#64748B");
+                
+                // Header
+                doc.text("Ancient and Medieval Indian History - Visual Mind Maps", 36, 36);
+                setDrawColorHex(doc, "#E2E8F0");
+                doc.setLineWidth(0.5);
+                doc.line(36, 42, 805, 42);
+                
+                // Footer
+                doc.line(36, 550, 805, 550);
+                doc.text("Visual representation of the question framework and explanation logic.", 36, 565);
+                doc.text(`Page ${pageIndex} of ${totalPages}`, 805, 565, { align: 'right' });
+            }
+
+            for (let i = 0; i < questions.length; i++) {
+                if (i > 0) {
+                    doc.addPage();
+                }
+                
+                const q = questions[i];
+                
+                // 1. Draw Canvas background card
+                setFillColorHex(doc, "#FAFAFA");
+                setDrawColorHex(doc, "#E2E8F0");
+                doc.setLineWidth(1);
+                doc.roundedRect(dx, dy, canvasW, canvasH, 8, 8, 'FD');
+                
+                // 2. Draw Question Reference Box (Top-Left)
+                setFillColorHex(doc, "#EFF6FF");
+                setDrawColorHex(doc, "#BFDBFE");
+                doc.roundedRect(dx + 15, dy + 10, 200, 35, 4, 4, 'FD');
+                
+                // Reference Text
+                setTextColorHex(doc, "#1E40AF");
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(11);
+                doc.text(`${q.number}: ${q.topic}`, dx + 25, dy + 22);
+                
+                setTextColorHex(doc, "#15803D");
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(8.5);
+                doc.text(`Correct Option: ${q.correct_answer.substring(0, 32)}...`, dx + 25, dy + 33);
+                
+                // 3. Draw Question Statement Box (Top-Center/Right)
+                const qSnippet = q.question.substring(0, 110) + (q.question.length > 110 ? "..." : "");
+                doc.setFont("Helvetica", "normal");
+                doc.setFontSize(8);
+                const qLines = doc.splitTextToSize(qSnippet, 480);
+                const qBoxHeight = qLines.length * 11 + 16;
+                
+                setFillColorHex(doc, "#F8FAFC");
+                setDrawColorHex(doc, "#E2E8F0");
+                doc.roundedRect(dx + 230, dy + 10, 505, qBoxHeight, 4, 4, 'FD');
+                
+                // Question Box Content
+                setTextColorHex(doc, "#475569");
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(8);
+                doc.text("Question Focus:", dx + 240, dy + 20);
+                
+                doc.setFont("Helvetica", "oblique");
+                setTextColorHex(doc, "#64748B");
+                qLines.forEach((line, j) => {
+                    doc.text(line, dx + 240, dy + 31 + j * 11);
+                });
+                
+                // 4. Central Node
+                const cx = 375;
+                const cy = 240;
+                const cw = 170;
+                const ch = 50;
+                
+                setFillColorHex(doc, "#1E3A8A");
+                setDrawColorHex(doc, "#1D4ED8");
+                doc.setLineWidth(1.5);
+                doc.roundedRect(dx + cx - cw/2, dy + cy - ch/2, cw, ch, 6, 6, 'FD');
+                
+                // Text in Central Node
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(10);
+                setTextColorHex(doc, "#FFFFFF");
+                const topicLines = doc.splitTextToSize(q.topic, cw - 20);
+                const startY = cy - ((topicLines.length - 1) * 6.5) + 3;
+                topicLines.forEach((tLine, j) => {
+                    doc.text(tLine, dx + cx, dy + startY + j * 13, { align: 'center' });
+                });
+                
+                // 5. Position and Render Branches
+                const branches = q.branches;
+                const nBranches = branches.length;
+                const boxW = 220;
+                
+                let positions = [];
+                if (nBranches === 1) {
+                    positions = [["right", 620, 240]];
+                } else if (nBranches === 2) {
+                    positions = [["left", 130, 240], ["right", 620, 240]];
+                } else if (nBranches === 3) {
+                    positions = [["left", 130, 240], ["right", 620, 155], ["right", 620, 325]];
+                } else if (nBranches === 4) {
+                    positions = [["left", 130, 155], ["left", 130, 325], ["right", 620, 155], ["right", 620, 325]];
+                } else if (nBranches === 5) {
+                    positions = [["left", 130, 155], ["left", 130, 325], ["right", 620, 130], ["right", 620, 240], ["right", 620, 350]];
+                }
+                
+                branches.forEach((branch, idx) => {
+                    if (idx >= positions.length) return;
+                    
+                    const [side, bx, by] = positions[idx];
+                    const title = branch.title;
+                    const text = branch.text;
+                    
+                    // Wrap text
+                    doc.setFont("Helvetica", "normal");
+                    doc.setFontSize(7.5);
+                    let wrappedLines = doc.splitTextToSize(text, boxW - 20);
+                    if (wrappedLines.length > 7) {
+                        wrappedLines = wrappedLines.slice(0, 6);
+                        wrappedLines.push("[... truncated for length]");
+                    }
+                    
+                    const boxH = wrappedLines.length * 11 + 25;
+                    const nodeTopY = by - boxH / 2;
+                    
+                    // Branch colors
+                    let headerBg = "#F1F5F9";
+                    let borderColor = "#CBD5E1";
+                    let titleColor = "#1E293B";
+                    const textColor = "#334155";
+                    
+                    const lowerTitle = title.toLowerCase();
+                    if (lowerTitle.includes("statement") || lowerTitle.includes("point") || lowerTitle.includes("pair")) {
+                        headerBg = "#ECFDF5";
+                        borderColor = "#A7F3D0";
+                        titleColor = "#065F46";
+                    } else if (lowerTitle.includes("knowledge")) {
+                        headerBg = "#FEF3C7";
+                        borderColor = "#FDE68A";
+                        titleColor = "#92400E";
+                    }
+                    
+                    // Draw node box
+                    const leftX = bx - boxW / 2;
+                    setFillColorHex(doc, "#FFFFFF");
+                    setDrawColorHex(doc, borderColor);
+                    doc.setLineWidth(1);
+                    doc.roundedRect(dx + leftX, dy + nodeTopY, boxW, boxH, 5, 5, 'FD');
+                    
+                    // Node Header bar
+                    setFillColorHex(doc, headerBg);
+                    doc.roundedRect(dx + leftX, dy + nodeTopY, boxW, 18, 5, 5, 'F');
+                    doc.rect(dx + leftX, dy + nodeTopY + 12, boxW, 6, 'F'); // Clean bottom rounded corners of header
+                    doc.line(dx + leftX, dy + nodeTopY + 18, dx + leftX + boxW, dy + nodeTopY + 18);
+                    
+                    // Title Text
+                    setTextColorHex(doc, titleColor);
+                    doc.setFont("Helvetica", "bold");
+                    doc.setFontSize(9);
+                    doc.text(title, dx + leftX + 10, dy + nodeTopY + 12);
+                    
+                    // Body text
+                    setTextColorHex(doc, textColor);
+                    doc.setFont("Helvetica", "normal");
+                    doc.setFontSize(7.5);
+                    wrappedLines.forEach((line, j) => {
+                        doc.text(line, dx + leftX + 10, dy + nodeTopY + 28 + j * 11);
+                    });
+                    
+                    // 6. Connector line
+                    let startX, endX;
+                    if (side === 'left') {
+                        startX = cx - cw/2;
+                        endX = bx + boxW/2;
+                    } else {
+                        startX = cx + cw/2;
+                        endX = bx - boxW/2;
+                    }
+                    
+                    const midX = (startX + endX) / 2;
+                    setDrawColorHex(doc, "#94A3B8");
+                    doc.setLineWidth(1.5);
+                    
+                    // Draw 3-segment angled path
+                    doc.line(dx + startX, dy + cy, dx + midX, dy + cy);
+                    doc.line(dx + midX, dy + cy, dx + midX, dy + by);
+                    doc.line(dx + midX, dy + by, dx + endX, dy + by);
+                    
+                    // Circle connections
+                    setFillColorHex(doc, "#3B82F6"); // Blue for center start
+                    doc.circle(dx + startX, dy + cy, 2.5, 'F');
+                    
+                    setFillColorHex(doc, "#10B981"); // Green for branch end
+                    doc.circle(dx + endX, dy + by, 2.5, 'F');
+                });
+            }
+            
+            // Draw decorations for all pages
+            const totalPages = doc.getNumberOfPages();
+            for (let p = 1; p <= totalPages; p++) {
+                doc.setPage(p);
+                drawPageDecoration(p, totalPages);
+            }
+            
+            mindmapsDoc = doc;
+        }
+    </script>
+</body>
+</html>
